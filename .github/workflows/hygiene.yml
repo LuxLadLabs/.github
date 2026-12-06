@@ -1,0 +1,108 @@
+# Repo-wide hygiene (docs/repo-setup.md §3.1, §4): gitleaks over full history, typos,
+# actionlint and zizmor. Called from every LuxLad Labs repository:
+#
+#   jobs:
+#     hygiene:
+#       uses: luxladlabs/.github/.github/workflows/hygiene.yml@main
+#       permissions:
+#         contents: read
+#
+# Tools are downloaded from their official releases at pinned versions and checked
+# against pinned SHA-256 digests; bump both together (see DEPENDENCIES.md).
+name: hygiene
+
+on:
+  workflow_call:
+    inputs:
+      shared-ref:
+        description: Ref of luxladlabs/.github to read shared configs from
+        type: string
+        default: main
+
+permissions: {}
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  TYPOS_VERSION: 1.53.0
+  TYPOS_SHA256: e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  ZIZMOR_VERSION: 1.33.1
+  SHARED_RAW: https://raw.githubusercontent.com/luxladlabs/.github/${{ inputs.shared-ref }}/configs
+
+jobs:
+  gitleaks:
+    name: gitleaks (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner .'
+
+  typos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install typos
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/typos.tgz" \
+            "https://github.com/crate-ci/typos/releases/download/v${TYPOS_VERSION}/typos-v${TYPOS_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${TYPOS_SHA256}  $RUNNER_TEMP/typos.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/typos.tgz" -C "$RUNNER_TEMP" ./typos
+      - name: Check spelling
+        run: |
+          # A repository's own _typos.toml wins; otherwise use the shared default.
+          if ls _typos.toml typos.toml .typos.toml >/dev/null 2>&1; then
+            "$RUNNER_TEMP/typos" --format brief
+          else
+            curl -fsSL -o "$RUNNER_TEMP/_typos.toml" "$SHARED_RAW/_typos.toml"
+            "$RUNNER_TEMP/typos" --format brief --config "$RUNNER_TEMP/_typos.toml"
+          fi
+
+  workflows:
+    name: actionlint + zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tgz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+      - name: actionlint
+        # shellcheck on the runner image checks every run: block too.
+        run: '"$RUNNER_TEMP/actionlint" -color'
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f zizmor.yml ] || [ -f .github/zizmor.yml ]; then
+            pipx run --spec "zizmor==${ZIZMOR_VERSION}" zizmor --format plain .github/
+          else
+            curl -fsSL -o "$RUNNER_TEMP/zizmor.yml" "$SHARED_RAW/zizmor.yml"
+            pipx run --spec "zizmor==${ZIZMOR_VERSION}" zizmor --format plain --config "$RUNNER_TEMP/zizmor.yml" .github/
+          fi

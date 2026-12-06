@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  hygiene:
+    # Local path: this repository tests its own workflow at the PR's commit.
+    uses: ./.github/workflows/hygiene.yml
+    permissions:
+      contents: read
+  docs:
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+
+  ci-ok:
+    # The single required check (docs/repo-setup.md §4).
+    if: always()
+    needs: [hygiene, docs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done

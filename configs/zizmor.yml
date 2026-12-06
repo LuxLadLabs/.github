@@ -1,0 +1,13 @@
+# Shared zizmor config (docs/repo-setup.md §2 Actions policy): every outside action is
+# pinned to a full commit SHA. LuxLad Labs' own reusable workflows are called by ref
+# (@main) so a tightened check lands in every repository at once (§4).
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "luxladlabs/*": ref-pin
+        "*": hash-pin
+  # The '$/' self-repository syntax is newer than actionlint 1.7.12; keep './' until both
+  # tools understand it.
+  self-repository:
+    disable: true

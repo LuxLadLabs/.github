@@ -1,0 +1,38 @@
+# Dependency vulnerabilities across every lockfile (docs/repo-setup.md §3.1): go.mod,
+# package-lock.json, Package.resolved, Gradle lockfiles. Callers run it nightly and on
+# pull requests that touch a lockfile. A repository with no lockfile yet passes.
+name: osv-scanner
+
+on:
+  workflow_call:
+
+permissions: {}
+
+env:
+  OSV_VERSION: 2.7.1
+  OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osv-scanner
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+      - name: Scan
+        run: |
+          set +e
+          "$RUNNER_TEMP/osv-scanner" scan source --recursive .
+          status=$?
+          # 128: no package sources found (nothing to scan yet).
+          if [ "$status" -eq 128 ]; then echo "No lockfiles yet."; exit 0; fi
+          exit "$status"

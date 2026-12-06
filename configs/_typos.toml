@@ -1,0 +1,20 @@
+# Shared default for typos (docs/repo-setup.md §3.1). A repository that needs its own
+# words or exclusions keeps a _typos.toml at its root, which then replaces this file.
+[files]
+extend-exclude = [
+  "*.lock",
+  "*.resolved",
+  "*.svg",
+  "*.pbxproj",
+  "package-lock.json",
+  "go.sum",
+  "**/Generated/**",
+  "**/generated/**",
+]
+
+[default]
+extend-ignore-re = [
+  # SHA-pinned actions and checksums
+  "[0-9a-f]{40}",
+  "[0-9a-f]{64}",
+]

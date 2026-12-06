@@ -1,0 +1,14 @@
+name: Task
+description: A piece of work, normally part of a work package
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Work package and design doc
+      placeholder: WP01, docs/design/WP01-scaffold.md
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations:
+      required: true

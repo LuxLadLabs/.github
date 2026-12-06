@@ -1,0 +1,63 @@
+# Markdown structure and internal links (docs/repo-setup.md §3.1, §4: flock-end-docs).
+# Links are checked offline (files and anchors inside the repository), so an outside
+# site being down never fails a pull request.
+name: docs
+
+on:
+  workflow_call:
+    inputs:
+      shared-ref:
+        description: Ref of luxladlabs/.github to read shared configs from
+        type: string
+        default: main
+
+permissions: {}
+
+env:
+  MARKDOWNLINT_CLI2_VERSION: 0.24.2
+  LYCHEE_VERSION: 0.24.2
+  LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+  SHARED_RAW: https://raw.githubusercontent.com/luxladlabs/.github/${{ inputs.shared-ref }}/configs
+
+jobs:
+  markdownlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: markdownlint
+        run: |
+          if ls .markdownlint-cli2.* >/dev/null 2>&1; then
+            npx --yes "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" "**/*.md"
+          else
+            curl -fsSL -o "$RUNNER_TEMP/.markdownlint-cli2.jsonc" "$SHARED_RAW/.markdownlint-cli2.jsonc"
+            npx --yes "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" --config "$RUNNER_TEMP/.markdownlint-cli2.jsonc" "**/*.md"
+          fi
+
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install lychee
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/lychee.tgz" \
+            "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${LYCHEE_SHA256}  $RUNNER_TEMP/lychee.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/lychee.tgz" -C "$RUNNER_TEMP"
+      - name: Check internal links
+        run: |
+          bin="$(find "$RUNNER_TEMP" -name lychee -type f | head -1)"
+          "$bin" --offline --include-fragments --no-progress "**/*.md"

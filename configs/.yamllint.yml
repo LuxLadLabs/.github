@@ -1,0 +1,7 @@
+# Shared yamllint config (docs/repo-setup.md §3.1): compose, Fly and workflow files.
+extends: default
+rules:
+  document-start: disable
+  line-length: { max: 120, level: warning }
+  truthy: { allowed-values: ["true", "false", "on"] }
+  comments: { min-spaces-from-content: 1 }

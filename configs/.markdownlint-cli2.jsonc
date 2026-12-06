@@ -1,0 +1,16 @@
+// Shared markdownlint config (docs/repo-setup.md §3.1): structure and links, not prose
+// style. Wrapping, inline HTML and heading emphasis are left to the author.
+{
+  "config": {
+    "default": true,
+    "MD013": false, // line length: prose wraps however it wraps
+    "MD033": false, // inline HTML: tables and <details> are fine
+    "MD036": false, // emphasis used as a heading
+    "MD041": false, // first line need not be a top-level heading
+    "MD024": { "siblings_only": true },
+    "MD004": { "style": "dash" },
+    "MD029": { "style": "one_or_ordered" },
+    "MD060": false // table column alignment: hand-written tables are not padded
+  },
+  "ignores": ["**/node_modules/**", "**/.build/**", "**/vendor/**"]
+}

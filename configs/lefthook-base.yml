@@ -1,0 +1,18 @@
+# Shared pre-commit hooks (docs/repo-setup.md §3.1). Fast, staged-file checks only;
+# everything slow stays in CI. A repository pulls this in from its lefthook.yml:
+#
+#   remotes:
+#     - git_url: https://github.com/luxladlabs/.github
+#       ref: main
+#       configs:
+#         - configs/lefthook-base.yml
+#
+# and adds its own formatters (gofumpt, swift-format, prettier) next to it.
+# Needs: brew install lefthook gitleaks typos-cli
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gitleaks
+      run: gitleaks git --pre-commit --staged --redact --no-banner
+    - name: typos
+      run: typos --force-exclude {staged_files}
