@@ -27,3 +27,7 @@ jobs:
 
 A repository's own config file (`_typos.toml`, `.markdownlint-cli2.jsonc`, `zizmor.yml`)
 replaces the shared default.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE).
